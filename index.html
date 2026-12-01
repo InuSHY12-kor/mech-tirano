@@ -13,14 +13,16 @@
     --accent: #ff7a1a;
     --pink: #ff5fa2;
     --cyan: #3ee0ff;
+    --hud: #5dff9a;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--ink);
     font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif; }
   body { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 12px; }
-  #date { max-width: 760px; }
   .screen { display: none; width: 100%; max-width: 960px; }
   .screen.on { display: block; }
+  #mecha { max-width: 1400px; }
+  #date { max-width: 760px; }
   button { font: inherit; cursor: pointer; border: 0; border-radius: 12px; }
 
   /* 메뉴 */
@@ -42,28 +44,76 @@
   .badge.got { background: var(--accent); color: #1a0d00; font-weight: 700; }
   .foot { margin-top: 22px; font-size: 12px; color: #6f6b8a; }
 
-  /* 메카 */
-  #mecha .wrap { position: relative; width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 14px; overflow: hidden; }
-  #cv { width: 100%; height: 100%; display: block; }
+  /* ===== 3D 조종석 ===== */
+  .wrap { position: relative; width: min(100%, calc(82vh * 16 / 9)); aspect-ratio: 16/9; margin: 0 auto;
+    background: #000; border-radius: 14px; overflow: hidden; user-select: none; touch-action: none; }
+  .wrap:fullscreen { width: 100vw; height: 100vh; max-width: none; aspect-ratio: auto; border-radius: 0; }
+  #cv3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .cockpit { position: absolute; inset: 0; pointer-events: none; will-change: transform; }
+  .cockpit svg.frame { position: absolute; inset: -2%; width: 104%; height: 104%; }
+  .scr { position: absolute; background: #04150c; border: 2px solid #1d3a2a; border-radius: 8px;
+    box-shadow: 0 0 18px rgba(93,255,154,.25), inset 0 0 22px rgba(93,255,154,.15);
+    color: var(--hud); font: 700 clamp(8px, 1.05vw, 15px)/1.35 ui-monospace, "SFMono-Regular", Menlo, monospace;
+    padding: .6% .8%; overflow: hidden; text-shadow: 0 0 6px rgba(93,255,154,.7); }
+  .scr::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 2px, transparent 2px 4px); }
+  #scrL { left: 3%; top: 79%; width: 22%; height: 16.5%; transform: perspective(700px) rotateY(22deg) rotateX(14deg); transform-origin: left center; }
+  #scrR { right: 3%; top: 79%; width: 22%; height: 16.5%; transform: perspective(700px) rotateY(-22deg) rotateX(14deg); transform-origin: right center; }
+  #scrC { left: 42%; top: 69.5%; width: 16%; height: 19%; transform: perspective(700px) rotateX(18deg); padding: 0; }
+  #radar { width: 100%; height: 100%; display: block; }
+  .scr .row { display: flex; align-items: center; gap: 6%; white-space: nowrap; }
+  .scr .row b { width: 22%; }
+  .scr .bar { flex: 1; height: .8em; border: 1px solid var(--hud); }
+  .scr .bar i { display: block; height: 100%; background: var(--hud); box-shadow: 0 0 8px var(--hud); }
+  .scr .bar.warn i { background: #ff4060; box-shadow: 0 0 8px #ff4060; }
+  .scr .dim { opacity: .65; }
+  #stick { position: absolute; left: 50%; top: 89%; width: 3.2%; aspect-ratio: 1; margin-left: -1.6%;
+    border-radius: 50%; background: radial-gradient(circle at 35% 30%, #6b7386, #20242e); box-shadow: 0 4px 10px rgba(0,0,0,.6); }
+  #stick::before { content: ""; position: absolute; left: 30%; top: 100%; width: 40%; height: 220%; background: linear-gradient(90deg,#1b1e26,#4a5163,#1b1e26); z-index: -1; }
+  #stick i { position: absolute; left: 30%; top: 22%; width: 40%; height: 26%; border-radius: 30%; background: #ff3b3b; box-shadow: 0 0 8px #ff3b3b; }
+  .reticle { position: absolute; left: 50%; top: 50%; width: 7%; aspect-ratio: 1; transform: translate(-50%,-50%); }
+  #range { position: absolute; left: 50%; top: 56%; transform: translateX(-50%); color: var(--hud); font: 700 clamp(9px,1vw,14px) ui-monospace, monospace; text-shadow: 0 0 6px var(--hud); }
+  #compass { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); width: 26%; height: 4.2%; overflow: hidden;
+    border-bottom: 2px solid rgba(93,255,154,.6); -webkit-mask-image: linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent); mask-image: linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent); }
+  #compassStrip { position: absolute; top: 0; left: 0; white-space: nowrap; color: var(--hud); font: 700 clamp(9px,1vw,14px)/2 ui-monospace, monospace; text-shadow: 0 0 6px var(--hud); }
+  #compass::after { content: "▼"; position: absolute; left: 50%; bottom: -4px; transform: translateX(-50%); color: #ffde59; font-size: 10px; }
+  #msg { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); font-weight: 900; font-size: clamp(18px, 3.4vw, 46px);
+    color: #ffde59; text-shadow: 0 0 14px rgba(255,180,60,.9), 0 2px 0 #000; white-space: nowrap; transition: opacity .3s; }
+  #hurt { position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    background: radial-gradient(ellipse at center, transparent 45%, rgba(255,20,60,.75) 100%); }
+  #lockHint { position: absolute; left: 50%; top: 61%; transform: translateX(-50%); font-size: clamp(10px,1vw,13px); color: #cfe; background: rgba(0,0,0,.45); padding: 4px 10px; border-radius: 99px; }
+
   .overlay { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center;
-    background: rgba(8, 8, 16, .72); text-align: center; padding: 16px; }
+    background: rgba(8, 8, 16, .78); text-align: center; padding: 16px; z-index: 5; }
   .overlay.on { display: flex; }
-  .overlay h2 { font-size: clamp(24px, 5vw, 44px); margin: 0 0 6px; }
-  .overlay p { color: #cfcbe8; margin: 4px 0; }
+  .overlay h2 { font-size: clamp(22px, 4.4vw, 44px); margin: 0 0 8px; }
+  .overlay p { color: #cfcbe8; margin: 3px 0; font-size: clamp(12px, 1.5vw, 16px); }
+  .overlay .keys { display: grid; grid-template-columns: auto auto; gap: 4px 16px; text-align: left; margin: 10px 0; font-size: clamp(11px, 1.4vw, 15px); color: #cfcbe8; }
+  .overlay .keys b { color: var(--hud); font-family: ui-monospace, monospace; }
   .btn { padding: 12px 20px; font-weight: 700; margin: 6px; }
   .btn.orange { background: var(--accent); color: #1a0d00; }
   .btn.pink { background: var(--pink); color: #2a0016; }
   .btn.ghost { background: #2c2c40; color: var(--ink); }
+
+  /* 모바일 터치 */
+  .touch { position: absolute; inset: 0; display: none; z-index: 3; }
+  @media (pointer: coarse) { .touch { display: block; } #lockHint { display: none; } .kbOnly { display: none; } }
+  .touch .tb { position: absolute; width: 11%; aspect-ratio: 1; border-radius: 50%; background: rgba(30,30,50,.55);
+    border: 2px solid rgba(255,255,255,.25); color: #fff; font-size: clamp(16px, 3vw, 28px); display: flex; align-items: center; justify-content: center; }
+  .touch .tb.fire { right: 4%; top: 46%; width: 14%; background: rgba(255,122,26,.6); }
+  .touch .tb.jump { right: 19%; top: 54%; }
+  .touch .tb.dash { right: 6%; top: 22%; }
+  .touch .tb.roar { right: 19%; top: 32%; }
+  #joy { position: absolute; width: 16%; aspect-ratio: 1; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); display: none; transform: translate(-50%,-50%); }
+  #joy i { position: absolute; left: 50%; top: 50%; width: 40%; height: 40%; margin: -20% 0 0 -20%; border-radius: 50%; background: rgba(255,255,255,.45); }
+
   .help { color: var(--muted); font-size: 13px; text-align: center; margin: 8px 0 0; }
-  .pad { display: none; justify-content: space-between; margin-top: 10px; gap: 8px; user-select: none; }
-  .pad > div { display: flex; gap: 8px; }
-  .pad button { width: 64px; height: 64px; font-size: 26px; background: #2c2c40; color: var(--ink); touch-action: none; }
-  .pad button.fire { background: var(--accent); color: #1a0d00; }
-  @media (pointer: coarse) { .pad { display: flex; } .help.kb { display: none; } }
+  .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+  .topbar .t { color: var(--muted); font-size: 14px; }
+  .small { padding: 6px 12px; font-size: 13px; background: #2c2c40; color: var(--ink); }
 
   /* 데이트 */
-  #date .stage { position: relative; width: 100%; aspect-ratio: 16/9; border-radius: 14px; overflow: hidden;
-    transition: background .6s; }
+  #date .stage { position: relative; width: 100%; aspect-ratio: 16/9; border-radius: 14px; overflow: hidden; transition: background .6s; }
   .place { position: absolute; top: 12px; left: 14px; background: rgba(0,0,0,.4); padding: 5px 12px; border-radius: 99px; font-size: 14px; }
   .meter { position: absolute; top: 12px; right: 14px; background: rgba(0,0,0,.4); padding: 6px 12px; border-radius: 99px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
   .meter .bar { width: 110px; height: 8px; background: rgba(255,255,255,.2); border-radius: 99px; overflow: hidden; }
@@ -80,9 +130,6 @@
   .choices button { text-align: left; padding: 12px 14px; background: #2c2c40; color: var(--ink); font-size: 15px; }
   .choices button:hover { background: #3a3a55; }
   .choices button.special { border: 1px solid var(--accent); }
-  .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-  .topbar .t { color: var(--muted); font-size: 14px; }
-  .small { padding: 6px 12px; font-size: 13px; background: #2c2c40; color: var(--ink); }
 </style>
 </head>
 <body>
@@ -90,12 +137,12 @@
 <!-- ===== 메뉴 ===== -->
 <section id="menu" class="screen on">
   <h1>🦖 <span>메카티라노</span> × <em>데이트</em> 💗</h1>
-  <p class="sub">거대 로봇 공룡을 몰고, 끝나면 데이트하러 가자!</p>
+  <p class="sub">거대 로봇 공룡의 조종석에 직접 타고, 끝나면 데이트하러 가자!</p>
   <div class="cards">
     <button class="card mecha" id="goMecha">
-      <div class="emoji">🦖🤖</div>
-      <h2>메카티라노 조종하기</h2>
-      <p>60초 동안 도시를 습격하는 드론·탱크·운석을 막아내라!<br>레이저 발사, 점프 착지 충격파까지.</p>
+      <div class="emoji">🦖🕹️</div>
+      <h2>메카티라노 탑승하기 (3D)</h2>
+      <p>조종석 1인칭 시점으로 밤의 도시를 자유롭게 누비며 드론·탱크를 격파!<br>레이저, 점프 충격파, 돌진으로 빌딩 부수기, 포효까지.</p>
       <span class="badge" id="bestBadge">최고 점수: 0</span>
     </button>
     <button class="card date" id="goDate">
@@ -108,35 +155,154 @@
   <p class="foot">팬메이드 비공식 미니게임 · 등장인물 대사와 상황은 모두 지어낸 이야기예요.</p>
 </section>
 
-<!-- ===== 메카티라노 ===== -->
+<!-- ===== 메카티라노 3D ===== -->
 <section id="mecha" class="screen">
   <div class="topbar">
     <button class="small" data-home>← 메뉴</button>
-    <span class="t">메카티라노 출격</span>
-    <button class="small" id="muteBtn">🔊</button>
+    <span class="t">MT-01 메카티라노 · 조종석</span>
+    <span>
+      <button class="small" id="fsBtn">⛶ 전체화면</button>
+      <button class="small" id="muteBtn">🔊</button>
+    </span>
   </div>
-  <div class="wrap">
-    <canvas id="cv" width="960" height="540"></canvas>
+  <div class="wrap" id="mWrap">
+    <canvas id="cv3d"></canvas>
+
+    <div class="cockpit" id="cockpit">
+      <!-- 유리창 HUD -->
+      <div id="compass"><div id="compassStrip"></div></div>
+      <svg class="reticle" viewBox="0 0 100 100" fill="none" stroke="#5dff9a" stroke-width="2.5" style="filter: drop-shadow(0 0 3px #5dff9a)">
+        <circle cx="50" cy="50" r="22" opacity=".8"/>
+        <path d="M50 8v18M50 74v18M8 50h18M74 50h18"/>
+        <circle cx="50" cy="50" r="2.5" fill="#5dff9a"/>
+      </svg>
+      <div id="range"></div>
+      <div id="msg"></div>
+      <div id="lockHint">화면을 클릭하면 마우스로 시점 조종 · Esc로 해제</div>
+
+      <!-- 조종석 프레임 -->
+      <svg class="frame" viewBox="0 0 1600 900" preserveAspectRatio="none">
+        <defs>
+          <radialGradient id="glass" cx="50%" cy="45%" r="70%">
+            <stop offset="55%" stop-color="#3ee0ff" stop-opacity="0"/>
+            <stop offset="100%" stop-color="#3ee0ff" stop-opacity=".16"/>
+          </radialGradient>
+          <linearGradient id="gTop" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#1a1d25"/><stop offset=".7" stop-color="#3b4251"/><stop offset="1" stop-color="#5b6478"/>
+          </linearGradient>
+          <linearGradient id="gPL" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#171a21"/><stop offset=".75" stop-color="#3a4150"/><stop offset="1" stop-color="#69728a"/>
+          </linearGradient>
+          <linearGradient id="gPR" x1="1" y1="0" x2="0" y2="0">
+            <stop offset="0" stop-color="#171a21"/><stop offset=".75" stop-color="#3a4150"/><stop offset="1" stop-color="#69728a"/>
+          </linearGradient>
+          <linearGradient id="gDash" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#5a6276"/><stop offset=".08" stop-color="#3a404e"/><stop offset="1" stop-color="#101218"/>
+          </linearGradient>
+          <linearGradient id="gCon" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#4b5263"/><stop offset="1" stop-color="#191c24"/>
+          </linearGradient>
+        </defs>
+        <rect width="1600" height="900" fill="url(#glass)"/>
+        <!-- 유리 반사 -->
+        <path d="M430 150 L500 150 L360 560 L320 560 Z" fill="#fff" opacity=".04"/>
+        <path d="M1180 150 L1210 150 L1300 420 L1280 420 Z" fill="#fff" opacity=".035"/>
+        <!-- 상단 프레임 -->
+        <path d="M0 0 H1600 V70 L1290 108 H310 L0 70 Z" fill="url(#gTop)"/>
+        <path d="M310 108 H1290" stroke="#8a94aa" stroke-width="3"/>
+        <g>
+          <circle cx="520" cy="60" r="6" fill="#ff7a1a"/><circle cx="545" cy="60" r="6" fill="#5dff9a"/><circle cx="570" cy="60" r="6" fill="#3ee0ff"/>
+          <circle cx="1030" cy="60" r="6" fill="#3ee0ff"/><circle cx="1055" cy="60" r="6" fill="#5dff9a"/><circle cx="1080" cy="60" r="6" fill="#ff3b3b"/>
+          <rect x="740" y="24" width="120" height="34" rx="6" fill="#0c0f14" stroke="#555e72"/>
+          <text x="800" y="48" text-anchor="middle" fill="#ff7a1a" font-family="monospace" font-weight="700" font-size="20">MT-01</text>
+        </g>
+        <!-- 상단 중앙 프로젝터 -->
+        <path d="M700 108 H900 L880 150 H720 Z" fill="#262b36" stroke="#4d5568"/>
+        <rect x="735" y="116" width="130" height="22" rx="3" fill="#0b2a18"/>
+        <path d="M745 127 H855" stroke="#5dff9a" stroke-width="2" stroke-dasharray="6 5" opacity=".8"/>
+        <!-- 좌우 기둥 -->
+        <path d="M0 70 L310 108 L352 116 L185 650 L0 700 Z" fill="url(#gPL)"/>
+        <path d="M352 116 L185 650" stroke="#8a94aa" stroke-width="3"/>
+        <path d="M60 200 L200 210 M50 300 L170 305" stroke="#ff7a1a" stroke-width="5" opacity=".7"/>
+        <path d="M1600 70 L1290 108 L1248 116 L1415 650 L1600 700 Z" fill="url(#gPR)"/>
+        <path d="M1248 116 L1415 650" stroke="#8a94aa" stroke-width="3"/>
+        <path d="M1540 200 L1400 210 M1550 300 L1430 305" stroke="#ff7a1a" stroke-width="5" opacity=".7"/>
+        <!-- 대시보드 -->
+        <path d="M0 700 L185 650 L480 668 L650 612 H950 L1120 668 L1415 650 L1600 700 V900 H0 Z" fill="url(#gDash)"/>
+        <path d="M0 700 L185 650 L480 668 L650 612 H950 L1120 668 L1415 650 L1600 700" fill="none" stroke="#9aa3b8" stroke-width="3"/>
+        <path d="M610 900 L650 612 H950 L990 900 Z" fill="url(#gCon)"/>
+        <!-- 버튼들 -->
+        <g>
+          <rect x="420" y="700" width="34" height="20" rx="4" fill="#ff3b3b"/><rect x="462" y="700" width="34" height="20" rx="4" fill="#ffde59"/>
+          <rect x="504" y="700" width="34" height="20" rx="4" fill="#3ee0ff"/><rect x="546" y="700" width="34" height="20" rx="4" fill="#5dff9a"/>
+          <rect x="420" y="730" width="160" height="10" rx="5" fill="#0c0f14"/>
+          <circle cx="440" cy="775" r="12" fill="#2a2f3b" stroke="#6b7386"/><circle cx="480" cy="775" r="12" fill="#2a2f3b" stroke="#6b7386"/>
+          <circle cx="520" cy="775" r="12" fill="#2a2f3b" stroke="#6b7386"/><circle cx="560" cy="775" r="12" fill="#ff7a1a"/>
+          <rect x="1020" y="700" width="34" height="20" rx="4" fill="#5dff9a"/><rect x="1062" y="700" width="34" height="20" rx="4" fill="#3ee0ff"/>
+          <rect x="1104" y="700" width="34" height="20" rx="4" fill="#ffde59"/><rect x="1146" y="700" width="34" height="20" rx="4" fill="#ff3b3b"/>
+          <rect x="1020" y="730" width="160" height="10" rx="5" fill="#0c0f14"/>
+          <circle cx="1040" cy="775" r="12" fill="#ff7a1a"/><circle cx="1080" cy="775" r="12" fill="#2a2f3b" stroke="#6b7386"/>
+          <circle cx="1120" cy="775" r="12" fill="#2a2f3b" stroke="#6b7386"/><circle cx="1160" cy="775" r="12" fill="#2a2f3b" stroke="#6b7386"/>
+          <rect x="430" y="820" width="140" height="50" rx="6" fill="#0c0f14" stroke="#3a4150"/>
+          <rect x="1030" y="820" width="140" height="50" rx="6" fill="#0c0f14" stroke="#3a4150"/>
+          <path d="M445 845 H555 M1045 845 H1155" stroke="#ff7a1a" stroke-width="4" stroke-dasharray="10 6"/>
+        </g>
+      </svg>
+
+      <!-- 계기판 화면 -->
+      <div class="scr" id="scrL">
+        <div>▣ SYSTEM</div>
+        <div class="row"><b>HP</b><span class="bar" id="hpBar"><i></i></span></div>
+        <div class="row"><b>EN</b><span class="bar" id="enBar"><i></i></span></div>
+        <div class="row"><b>SPD</b><span id="spd">0</span><span class="dim">km/h</span></div>
+        <div class="row dim" id="roarSt">ROAR READY</div>
+      </div>
+      <div class="scr" id="scrC"><canvas id="radar" width="220" height="220"></canvas></div>
+      <div class="scr" id="scrR">
+        <div>▣ MISSION</div>
+        <div class="row"><b>WAVE</b><span id="wave">1 / 3</span></div>
+        <div class="row"><b>적</b><span id="foes">0</span></div>
+        <div class="row"><b>격파</b><span id="kills">0</span></div>
+        <div class="row"><b>점수</b><span id="score">0</span></div>
+      </div>
+      <div id="stick"><i></i></div>
+      <div id="hurt"></div>
+    </div>
+
+    <!-- 모바일 터치 -->
+    <div class="touch" id="touch">
+      <div id="joy"><i></i></div>
+      <div class="tb fire" data-b="fire">🔥</div>
+      <div class="tb jump" data-b="jump">⤒</div>
+      <div class="tb dash" data-b="sprint">⚡</div>
+      <div class="tb roar" data-b="roar">🦖</div>
+    </div>
+
     <div class="overlay on" id="mStart">
-      <h2>🦖 메카티라노 출격!</h2>
-      <p>← → 이동 · ↑ / W 점프 (착지하면 충격파!) · Space / J 레이저</p>
-      <p>60초 버티면 클리어. 에너지 셀 ⚡ 을 먹으면 레이저 충전!</p>
+      <h2>🦖 메카티라노 탑승</h2>
+      <p id="mStartMsg">조종석에 앉았습니다. 밤의 도시를 습격한 드론·탱크 부대를 막아내세요!</p>
+      <div class="keys kbOnly">
+        <b>W A S D</b><span>이동 (A/D 옆걸음)</span>
+        <b>마우스 / ← →</b><span>시점 돌리기</span>
+        <b>클릭 / F</b><span>쌍레이저 발사</span>
+        <b>Shift</b><span>돌진 (빌딩도 부숨!)</span>
+        <b>Space</b><span>점프 → 착지 충격파</span>
+        <b>R</b><span>포효 (주변 적 기절)</span>
+      </div>
+      <p class="dim">3웨이브를 막으면 클리어 · 이후 자유 모드로 계속 탈 수 있어요</p>
       <button class="btn orange" id="mPlay">시동 걸기</button>
     </div>
     <div class="overlay" id="mEnd">
       <h2 id="mEndTitle"></h2>
       <p id="mEndText"></p>
       <div>
-        <button class="btn orange" id="mRetry">다시 하기</button>
+        <button class="btn orange" id="mRetry">다시 출격</button>
+        <button class="btn ghost" id="mFree">계속 자유 비행… 아니 자유 보행</button>
         <button class="btn pink" id="mToDate">카리나한테 자랑하러 가기 💗</button>
       </div>
     </div>
   </div>
-  <p class="help kb">← → 이동 · ↑ 점프 · Space 레이저 · P 일시정지</p>
-  <div class="pad">
-    <div><button data-k="left">◀</button><button data-k="right">▶</button></div>
-    <div><button data-k="jump">⤒</button><button data-k="fire" class="fire">🔥</button></div>
-  </div>
+  <p class="help kbOnly">WASD 이동 · 마우스 시점 · 클릭/F 레이저 · Shift 돌진 · Space 점프 · R 포효 · P 일시정지</p>
 </section>
 
 <!-- ===== 데이트 ===== -->
@@ -150,21 +316,15 @@
     <div class="place" id="place"></div>
     <div class="meter">💗 <div class="bar"><div class="fill" id="fill"></div></div> <span id="aff">0</span></div>
     <svg id="girl" viewBox="0 0 300 400" aria-label="카리나 캐릭터">
-      <!-- 뒷머리 -->
       <path d="M70 120 Q60 40 150 30 Q240 40 230 120 L250 330 Q150 360 50 330 Z" fill="#1f1a2b"/>
-      <!-- 목, 몸 -->
       <rect x="133" y="200" width="34" height="40" fill="#f6d3c0"/>
       <path d="M70 400 Q72 250 150 235 Q228 250 230 400 Z" fill="#e9e6f5"/>
       <path d="M118 240 L150 280 L182 240" fill="none" stroke="#b9b3d6" stroke-width="5"/>
-      <!-- 얼굴 -->
       <ellipse cx="150" cy="145" rx="62" ry="72" fill="#fbe1d2"/>
-      <!-- 앞머리 -->
       <path d="M88 130 Q90 60 150 58 Q210 60 212 130 Q200 92 168 86 Q172 104 160 112 Q150 90 120 92 Q105 104 88 130 Z" fill="#1f1a2b"/>
       <path d="M88 125 Q84 190 98 240 L82 240 Q74 180 88 125 Z M212 125 Q216 190 202 240 L218 240 Q226 180 212 125 Z" fill="#1f1a2b"/>
-      <!-- 볼터치 -->
-      <ellipse cx="112" cy="172" rx="13" ry="7" fill="#ff9fb8" opacity=".55" id="blush"/>
+      <ellipse cx="112" cy="172" rx="13" ry="7" fill="#ff9fb8" opacity=".55"/>
       <ellipse cx="188" cy="172" rx="13" ry="7" fill="#ff9fb8" opacity=".55"/>
-      <!-- 눈 (표정별) -->
       <g id="eyesNormal">
         <ellipse cx="125" cy="145" rx="9" ry="12" fill="#2a1f33"/><circle cx="128" cy="140" r="3" fill="#fff"/>
         <ellipse cx="175" cy="145" rx="9" ry="12" fill="#2a1f33"/><circle cx="178" cy="140" r="3" fill="#fff"/>
@@ -175,7 +335,6 @@
       <g id="eyesFlat" style="display:none" stroke="#2a1f33" stroke-width="5" stroke-linecap="round">
         <path d="M115 146 L135 146"/><path d="M165 146 L185 146"/>
       </g>
-      <!-- 입 -->
       <path id="mSmile" d="M135 182 Q150 196 165 182" fill="none" stroke="#c2456b" stroke-width="4" stroke-linecap="round"/>
       <path id="mBig" style="display:none" d="M132 178 Q150 206 168 178 Z" fill="#c2456b"/>
       <ellipse id="mO" style="display:none" cx="150" cy="186" rx="7" ry="9" fill="#c2456b"/>
@@ -190,6 +349,7 @@
   </div>
 </section>
 
+<script src="vendor/three.min.js"></script>
 <script>
 (() => {
 'use strict';
@@ -203,7 +363,7 @@ let cleared = store.get('mt_cleared', false);
 
 function show(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
-  if (id !== 'mecha') stopMecha();
+  if (id !== 'mecha' && APP.mecha) APP.mecha.stop();
   if (id === 'menu') refreshMenu();
 }
 function refreshMenu() {
@@ -212,12 +372,8 @@ function refreshMenu() {
   cb.textContent = cleared ? '🦖 메카티라노 특별 선택지 해금!' : '🔒 메카티라노 클리어 시 특별 선택지';
   cb.classList.toggle('got', cleared);
 }
-document.querySelectorAll('[data-home]').forEach(b => b.onclick = () => show('menu'));
-$('#goMecha').onclick = () => { show('mecha'); openMechaStart(); };
-$('#goDate').onclick = () => { show('date'); startDate(); };
-refreshMenu();
 
-/* ---------- 사운드 (아주 간단한 효과음) ---------- */
+/* ---------- 사운드 ---------- */
 let actx = null, muted = store.get('mt_muted', false);
 $('#muteBtn').textContent = muted ? '🔇' : '🔊';
 $('#muteBtn').onclick = () => { muted = !muted; store.set('mt_muted', muted); $('#muteBtn').textContent = muted ? '🔇' : '🔊'; };
@@ -225,14 +381,29 @@ function sfx(type) {
   if (muted) return;
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-    const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+    const t = actx.currentTime;
+    if (type === 'roar') {
+      const o = actx.createOscillator(), o2 = actx.createOscillator(), g = actx.createGain(), lfo = actx.createOscillator(), lg = actx.createGain();
+      o.type = 'sawtooth'; o2.type = 'square';
+      o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(55, t + 1.3);
+      o2.frequency.setValueAtTime(95, t); o2.frequency.exponentialRampToValueAtTime(40, t + 1.3);
+      lfo.frequency.value = 28; lg.gain.value = 25; lfo.connect(lg); lg.connect(o.frequency);
+      g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(.22, t + .1); g.gain.exponentialRampToValueAtTime(.001, t + 1.4);
+      o.connect(g); o2.connect(g); g.connect(actx.destination);
+      [o, o2, lfo].forEach(x => { x.start(t); x.stop(t + 1.45); });
+      return;
+    }
     const cfg = {
-      laser: ['square', 880, 220, .08, .12],
-      boom: ['sawtooth', 120, 40, .15, .3],
-      hit: ['triangle', 200, 80, .2, .25],
+      laser: ['square', 1200, 300, .05, .1],
+      boom: ['sawtooth', 130, 35, .2, .45],
+      hit: ['triangle', 220, 60, .25, .3],
       pick: ['sine', 660, 1320, .1, .15],
-      stomp: ['sine', 90, 30, .3, .35],
+      stomp: ['sine', 80, 25, .4, .45],
+      step: ['sine', 65, 35, .22, .18],
+      crash: ['sawtooth', 90, 30, .22, .6],
     }[type];
+    if (!cfg) return;
+    const o = actx.createOscillator(), g = actx.createGain();
     o.type = cfg[0];
     o.frequency.setValueAtTime(cfg[1], t);
     o.frequency.exponentialRampToValueAtTime(cfg[2], t + cfg[4]);
@@ -243,359 +414,18 @@ function sfx(type) {
   } catch {}
 }
 
-/* =========================================================
-   메카티라노 조종
-   ========================================================= */
-const cv = $('#cv'), ctx = cv.getContext('2d');
-const W = 960, H = 540, GROUND = 470, STAGE_TIME = 60;
-const keys = { left: false, right: false, jump: false, fire: false };
-let S = null, raf = 0, last = 0, paused = false;
+const APP = window.APP = {
+  show, sfx, startDate: () => startDate(),
+  isCleared: () => cleared,
+  setCleared() { cleared = true; store.set('mt_cleared', true); },
+  saveBest(s) { if (s > best) { best = s; store.set('mt_best', best); } return best; },
+  mecha: null,
+};
 
-const keyMap = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-  ArrowUp: 'jump', KeyW: 'jump', Space: 'fire', KeyJ: 'fire' };
-addEventListener('keydown', e => {
-  if (!$('#mecha').classList.contains('on')) return;
-  if (keyMap[e.code]) { keys[keyMap[e.code]] = true; e.preventDefault(); }
-  if (e.code === 'KeyP' && S && S.running) paused = !paused;
-});
-addEventListener('keyup', e => { if (keyMap[e.code]) keys[keyMap[e.code]] = false; });
-document.querySelectorAll('.pad button').forEach(b => {
-  const k = b.dataset.k;
-  b.addEventListener('pointerdown', e => { e.preventDefault(); keys[k] = true; b.setPointerCapture(e.pointerId); });
-  const up = () => keys[k] = false;
-  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
-});
-
-function newState() {
-  return {
-    running: true, t: 0, scroll: 0,
-    p: { x: 220, y: GROUND, vy: 0, onGround: true, face: 1, walk: 0, inv: 0, cool: 0, mouth: 0 },
-    hp: 5, energy: 100, score: 0, combo: 0,
-    lasers: [], enemies: [], shots: [], parts: [], cells: [], waves: [],
-    spawn: { drone: 1.2, tank: 3, meteor: 5, cell: 6 }, shake: 0,
-  };
-}
-function openMechaStart() {
-  stopMecha();
-  $('#mEnd').classList.remove('on'); $('#mStart').classList.add('on');
-  S = newState(); S.running = false; draw();
-}
-function startMecha() {
-  $('#mStart').classList.remove('on'); $('#mEnd').classList.remove('on');
-  S = newState(); paused = false; last = performance.now();
-  cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
-}
-function stopMecha() { cancelAnimationFrame(raf); if (S) S.running = false; for (const k in keys) keys[k] = false; }
-$('#mPlay').onclick = startMecha;
-$('#mRetry').onclick = startMecha;
-$('#mToDate').onclick = () => { show('date'); startDate(); };
-
-function loop(now) {
-  const dt = Math.min(.033, (now - last) / 1000); last = now;
-  if (!paused) update(dt);
-  draw();
-  if (S.running) raf = requestAnimationFrame(loop);
-}
-
-const rnd = (a, b) => a + Math.random() * (b - a);
-const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-function pBox() { const p = S.p; return { x: p.x - 55 + p.face * 15, y: p.y - 150, w: 110, h: 145 }; }
-function eBox(e) { return { x: e.x - e.r, y: e.y - e.r, w: e.r * 2, h: e.r * 2 }; }
-
-function boom(x, y, n, color) {
-  for (let i = 0; i < n; i++) {
-    const a = rnd(0, Math.PI * 2), s = rnd(60, 320);
-    S.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 60, life: rnd(.4, .9), max: .9, c: color || (Math.random() < .5 ? '#ffb347' : '#ff5a1f'), r: rnd(2, 6) });
-  }
-}
-function damagePlayer() {
-  if (S.p.inv > 0) return;
-  S.hp--; S.p.inv = 1.2; S.shake = .35; S.combo = 0; sfx('hit');
-  boom(S.p.x, S.p.y - 80, 14, '#3ee0ff');
-  if (S.hp <= 0) endMecha(false);
-}
-function killEnemy(e) {
-  e.dead = true; S.combo++;
-  const bonus = Math.min(S.combo, 10);
-  S.score += e.pts * (1 + bonus * .1) | 0;
-  boom(e.x, e.y, e.type === 'tank' ? 26 : 16); sfx('boom'); S.shake = Math.max(S.shake, .15);
-}
-
-function update(dt) {
-  const p = S.p;
-  S.t += dt; S.scroll += dt * 120;
-  if (S.t >= STAGE_TIME) return endMecha(true);
-
-  // 이동
-  const sp = 260;
-  let mv = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-  p.x += mv * sp * dt;
-  if (mv) { p.face = mv; p.walk += dt * 10; }
-  p.x = Math.max(70, Math.min(W - 90, p.x));
-  if (keys.jump && p.onGround) { p.vy = -720; p.onGround = false; }
-  if (!p.onGround) {
-    p.vy += 1700 * dt; p.y += p.vy * dt;
-    if (p.y >= GROUND) {
-      p.y = GROUND; p.onGround = true; p.vy = 0;
-      S.waves.push({ x: p.x, r: 10, life: .45 }); S.shake = .2; sfx('stomp');
-      for (const e of S.enemies) if (!e.dead && e.type === 'tank' && Math.abs(e.x - p.x) < 190) { e.hp -= 2; if (e.hp <= 0) killEnemy(e); }
-    }
-  }
-  p.inv = Math.max(0, p.inv - dt);
-  p.cool = Math.max(0, p.cool - dt);
-  p.mouth = Math.max(0, p.mouth - dt * 4);
-  S.energy = Math.min(100, S.energy + dt * 14);
-
-  // 레이저
-  if (keys.fire && p.cool <= 0 && S.energy >= 10) {
-    S.energy -= 10; p.cool = .16; p.mouth = 1; sfx('laser');
-    S.lasers.push({ x: p.x + p.face * 110, y: p.y - 118, vx: p.face * 950, life: 1.2 });
-  }
-  for (const l of S.lasers) { l.x += l.vx * dt; l.life -= dt; }
-
-  // 스폰 (시간이 갈수록 빨라짐)
-  const lv = 1 + S.t / 30;
-  for (const k in S.spawn) S.spawn[k] -= dt;
-  if (S.spawn.drone <= 0) {
-    S.spawn.drone = rnd(1.1, 2) / lv;
-    S.enemies.push({ type: 'drone', x: W + 40, y: rnd(120, 320), by: 0, vx: -rnd(120, 200), r: 26, hp: 1, pts: 100, ph: rnd(0, 6), fire: rnd(1.5, 3) });
-  }
-  if (S.spawn.tank <= 0) {
-    S.spawn.tank = rnd(3, 5) / lv;
-    const fromLeft = Math.random() < .25;
-    S.enemies.push({ type: 'tank', x: fromLeft ? -50 : W + 50, y: GROUND - 24, vx: (fromLeft ? 1 : -1) * rnd(60, 100), r: 30, hp: 3, pts: 250, fire: rnd(1.5, 2.5) });
-  }
-  if (S.spawn.meteor <= 0) {
-    S.spawn.meteor = rnd(4, 7) / lv;
-    S.enemies.push({ type: 'meteor', x: rnd(200, W + 100), y: -40, vx: -rnd(60, 160), vy: rnd(160, 240), r: 24, hp: 2, pts: 150 });
-  }
-  if (S.spawn.cell <= 0) {
-    S.spawn.cell = rnd(5, 8);
-    S.cells.push({ x: W + 20, y: rnd(220, 400), vx: -140, t: 0 });
-  }
-
-  // 적
-  for (const e of S.enemies) {
-    if (e.dead) continue;
-    if (e.type === 'drone') {
-      e.ph += dt * 3; e.x += e.vx * dt; e.y += Math.sin(e.ph) * 40 * dt;
-      e.fire -= dt;
-      if (e.fire <= 0 && e.x < W - 40) {
-        e.fire = rnd(2, 3.5);
-        const a = Math.atan2(p.y - 90 - e.y, p.x - e.x);
-        S.shots.push({ x: e.x, y: e.y, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, r: 7 });
-      }
-    } else if (e.type === 'tank') {
-      e.x += e.vx * dt;
-      e.fire -= dt;
-      if (e.fire <= 0) {
-        e.fire = rnd(2, 3);
-        const dir = p.x < e.x ? -1 : 1;
-        S.shots.push({ x: e.x + dir * 40, y: e.y - 18, vx: dir * 300, vy: -220, g: 500, r: 8 });
-      }
-    } else {
-      e.x += e.vx * dt; e.y += e.vy * dt;
-      if (Math.random() < .6) S.parts.push({ x: e.x + rnd(-8, 8), y: e.y + rnd(-8, 8), vx: -e.vx * .3, vy: -e.vy * .3, life: .4, max: .4, c: '#ff8c3a', r: rnd(3, 7) });
-      if (e.y >= GROUND - 10) { e.dead = true; boom(e.x, GROUND - 10, 18); sfx('boom'); S.shake = .2; if (Math.abs(e.x - p.x) < 80 && p.onGround) damagePlayer(); }
-    }
-    if (e.x < -100 || e.x > W + 120) e.dead = true;
-    // 레이저 충돌
-    for (const l of S.lasers) {
-      if (l.life > 0 && Math.abs(l.x - e.x) < e.r + 20 && Math.abs(l.y - e.y) < e.r + 6) {
-        l.life = 0; e.hp--; boom(l.x, l.y, 5, '#3ee0ff');
-        if (e.hp <= 0) killEnemy(e);
-      }
-    }
-    // 몸통 충돌 (꼬리/몸으로 들이받기)
-    if (!e.dead && hit(pBox(), eBox(e))) {
-      if (e.type === 'tank' && !p.onGround && p.vy > 0) { killEnemy(e); p.vy = -450; } // 밟기
-      else { damagePlayer(); if (e.type !== 'tank') { e.dead = true; boom(e.x, e.y, 10); } }
-    }
-  }
-  // 적 탄환
-  for (const s of S.shots) {
-    if (s.g) s.vy += s.g * dt;
-    s.x += s.vx * dt; s.y += s.vy * dt;
-    if (s.y > GROUND) { s.dead = true; boom(s.x, GROUND, 6); }
-    if (!s.dead && hit(pBox(), { x: s.x - s.r, y: s.y - s.r, w: s.r * 2, h: s.r * 2 })) { s.dead = true; damagePlayer(); }
-  }
-  // 에너지 셀
-  for (const c of S.cells) {
-    c.x += c.vx * dt; c.t += dt;
-    if (hit(pBox(), { x: c.x - 16, y: c.y - 16, w: 32, h: 32 })) { c.dead = true; S.energy = 100; S.score += 50; sfx('pick'); boom(c.x, c.y, 10, '#ffe14d'); }
-    if (c.x < -30) c.dead = true;
-  }
-  for (const w of S.waves) { w.r += dt * 500; w.life -= dt; }
-  for (const q of S.parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 400 * dt; q.life -= dt; }
-  S.shake = Math.max(0, S.shake - dt);
-
-  S.lasers = S.lasers.filter(l => l.life > 0 && l.x > -50 && l.x < W + 50);
-  S.enemies = S.enemies.filter(e => !e.dead);
-  S.shots = S.shots.filter(s => !s.dead && s.x > -40 && s.x < W + 40);
-  S.cells = S.cells.filter(c => !c.dead);
-  S.waves = S.waves.filter(w => w.life > 0);
-  S.parts = S.parts.filter(q => q.life > 0);
-}
-
-function endMecha(win) {
-  S.running = false;
-  if (S.score > best) { best = S.score; store.set('mt_best', best); }
-  if (win && !cleared) { cleared = true; store.set('mt_cleared', true); }
-  $('#mEndTitle').textContent = win ? '🎉 도시 방어 성공!' : '💥 메카티라노 대파…';
-  $('#mEndText').innerHTML = `점수 <b>${S.score}</b> · 최고 ${best}<br>` +
-    (win ? '데이트에서 메카티라노 특별 선택지가 열렸어요!' : '다시 정비하고 출격해 볼까요?');
-  $('#mToDate').style.display = win ? '' : 'none';
-  $('#mEnd').classList.add('on');
-}
-
-/* ---------- 그리기 ---------- */
-function draw() {
-  if (!S) return;
-  ctx.save();
-  if (S.shake > 0) ctx.translate(rnd(-8, 8) * S.shake * 3, rnd(-8, 8) * S.shake * 3);
-  // 하늘
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#1a1438'); g.addColorStop(.6, '#5b2a5e'); g.addColorStop(1, '#e0703a');
-  ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
-  // 달
-  ctx.fillStyle = 'rgba(255,240,210,.9)'; ctx.beginPath(); ctx.arc(800, 90, 40, 0, 7); ctx.fill();
-  // 빌딩 (패럴랙스)
-  drawCity(S.scroll * .25, '#2a2147', 150, 260, 11);
-  drawCity(S.scroll * .6, '#1c1630', 90, 200, 23);
-  // 땅
-  ctx.fillStyle = '#231b2e'; ctx.fillRect(-20, GROUND, W + 40, H - GROUND + 20);
-  ctx.fillStyle = '#3a2d47';
-  for (let x = -(S.scroll % 80); x < W; x += 80) ctx.fillRect(x, GROUND + 28, 40, 6);
-
-  for (const w of S.waves) {
-    ctx.strokeStyle = `rgba(255,180,80,${w.life * 2})`; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.ellipse(w.x, GROUND, w.r, w.r * .18, 0, 0, 7); ctx.stroke();
-  }
-  for (const c of S.cells) drawCell(c);
-  for (const e of S.enemies) e.type === 'drone' ? drawDrone(e) : e.type === 'tank' ? drawTank(e) : drawMeteor(e);
-  if (!(S.p.inv > 0 && Math.floor(S.p.inv * 12) % 2)) drawRex(S.p);
-  for (const l of S.lasers) {
-    ctx.fillStyle = '#3ee0ff'; ctx.shadowColor = '#3ee0ff'; ctx.shadowBlur = 16;
-    ctx.fillRect(l.x - 26, l.y - 4, 52, 8); ctx.shadowBlur = 0;
-    ctx.fillStyle = '#fff'; ctx.fillRect(l.x - 20, l.y - 1.5, 40, 3);
-  }
-  for (const s of S.shots) { ctx.fillStyle = '#ff4060'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill(); }
-  for (const q of S.parts) { ctx.globalAlpha = Math.max(0, q.life / q.max); ctx.fillStyle = q.c; ctx.fillRect(q.x, q.y, q.r, q.r); }
-  ctx.globalAlpha = 1;
-  ctx.restore();
-  drawHUD();
-}
-function drawCity(off, color, minH, maxH, seed) {
-  ctx.fillStyle = color;
-  const bw = 70, start = Math.floor(off / bw);
-  for (let i = start - 1; i < start + W / bw + 2; i++) {
-    const h = minH + ((Math.sin(i * 12.9898 + seed) * 43758.5453) % 1 + 1) % 1 * (maxH - minH);
-    const x = i * bw - off;
-    ctx.fillRect(x, GROUND - h, bw - 6, h);
-    ctx.fillStyle = 'rgba(255,220,120,.25)';
-    for (let wy = GROUND - h + 14; wy < GROUND - 14; wy += 22)
-      for (let wx = x + 10; wx < x + bw - 16; wx += 18)
-        if (((i * 7 + wy * 3 + wx) | 0) % 5 === 0) ctx.fillRect(wx, wy, 7, 9);
-    ctx.fillStyle = color;
-  }
-}
-function drawRex(p) {
-  const step = p.onGround ? Math.sin(p.walk) : .6;
-  const metal = '#9aa4b8', dark = '#555e72', acc = '#ff7a1a';
-  ctx.save(); ctx.translate(p.x, p.y); ctx.scale(p.face, 1);
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  // 뒷다리
-  leg(-18, -step, dark);
-  // 꼬리
-  ctx.fillStyle = metal;
-  ctx.beginPath(); ctx.moveTo(-30, -110); ctx.quadraticCurveTo(-110, -105 + step * 6, -165, -70 + step * 8); ctx.lineTo(-30, -68); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = dark; ctx.lineWidth = 2;
-  for (let i = 0; i < 4; i++) { const x = -50 - i * 26; ctx.beginPath(); ctx.moveTo(x, -102 + i * 7); ctx.lineTo(x, -72 + i * 1); ctx.stroke(); }
-  // 몸통
-  ctx.fillStyle = metal;
-  ctx.beginPath(); ctx.ellipse(5, -95, 62, 42, -.25, 0, 7); ctx.fill();
-  ctx.fillStyle = '#c9cfdb'; ctx.beginPath(); ctx.ellipse(18, -80, 36, 20, -.2, 0, 7); ctx.fill();
-  // 등 가시
-  ctx.fillStyle = acc;
-  for (let i = 0; i < 5; i++) { const x = -45 + i * 20, y = -128 + i * -3 + Math.abs(i - 2) * 4; ctx.beginPath(); ctx.moveTo(x - 8, y + 10); ctx.lineTo(x, y - 12); ctx.lineTo(x + 8, y + 10); ctx.fill(); }
-  // 조종석
-  ctx.fillStyle = 'rgba(62,224,255,.55)'; ctx.beginPath(); ctx.arc(-8, -126, 20, Math.PI, 0); ctx.fill();
-  ctx.fillStyle = '#ffd7b8'; ctx.beginPath(); ctx.arc(-8, -134, 7, 0, 7); ctx.fill();
-  ctx.fillStyle = '#ff3b3b'; ctx.fillRect(-15, -142, 14, 4); // 파일럿 헤드밴드
-  ctx.strokeStyle = '#cfefff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(-8, -126, 20, Math.PI, 0); ctx.stroke();
-  // 목
-  ctx.fillStyle = metal; ctx.beginPath(); ctx.moveTo(35, -128); ctx.lineTo(70, -150); ctx.lineTo(80, -118); ctx.lineTo(50, -95); ctx.fill();
-  // 머리 (위턱)
-  ctx.fillStyle = metal;
-  ctx.beginPath(); ctx.moveTo(55, -165); ctx.lineTo(118, -158); ctx.lineTo(128, -136); ctx.lineTo(62, -128); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = acc; ctx.fillRect(68, -166, 30, 5);
-  // 아래턱 (발사 시 벌어짐)
-  ctx.save(); ctx.translate(64, -128); ctx.rotate(p.mouth * .35);
-  ctx.fillStyle = dark; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(60, -4); ctx.lineTo(54, 12); ctx.lineTo(4, 14); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#fff'; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.moveTo(12 + i * 10, -2); ctx.lineTo(17 + i * 10, -9); ctx.lineTo(22 + i * 10, -2); ctx.fill(); }
-  ctx.restore();
-  if (p.mouth > .2) { ctx.fillStyle = `rgba(62,224,255,${p.mouth})`; ctx.beginPath(); ctx.arc(122, -128, 10 * p.mouth, 0, 7); ctx.fill(); }
-  // 눈
-  ctx.fillStyle = '#ff2d55'; ctx.shadowColor = '#ff2d55'; ctx.shadowBlur = 12;
-  ctx.beginPath(); ctx.arc(95, -150, 5, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
-  // 작은 팔
-  ctx.strokeStyle = dark; ctx.lineWidth = 8;
-  ctx.beginPath(); ctx.moveTo(48, -90); ctx.lineTo(62, -78); ctx.lineTo(72, -84); ctx.stroke();
-  // 앞다리
-  leg(12, step, '#7a8396');
-  ctx.restore();
-
-  function leg(hx, s, col) {
-    ctx.strokeStyle = col; ctx.lineWidth = 20;
-    ctx.beginPath(); ctx.moveTo(hx, -78); ctx.lineTo(hx + 18 + s * 10, -42); ctx.lineTo(hx + 2 + s * 22, -8); ctx.stroke();
-    ctx.fillStyle = col; ctx.fillRect(hx - 10 + s * 22, -10, 38, 10);
-  }
-}
-function drawDrone(e) {
-  ctx.save(); ctx.translate(e.x, e.y);
-  ctx.fillStyle = '#44485c'; ctx.beginPath(); ctx.ellipse(0, 0, 26, 12, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#ff4060'; ctx.beginPath(); ctx.arc(-10, 2, 5, 0, 7); ctx.fill();
-  ctx.strokeStyle = '#9aa0b8'; ctx.lineWidth = 3;
-  const sp = Math.sin(S.t * 40) * 16;
-  ctx.beginPath(); ctx.moveTo(-14, -10); ctx.lineTo(-14, -16); ctx.moveTo(14, -10); ctx.lineTo(14, -16); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(-14 - sp, -17); ctx.lineTo(-14 + sp, -17); ctx.moveTo(14 - sp, -17); ctx.lineTo(14 + sp, -17); ctx.stroke();
-  ctx.restore();
-}
-function drawTank(e) {
-  ctx.save(); ctx.translate(e.x, e.y); ctx.scale(e.vx > 0 ? -1 : 1, 1);
-  ctx.fillStyle = '#4d6b3c'; ctx.fillRect(-36, -8, 72, 22);
-  ctx.fillStyle = '#2f3b28'; ctx.fillRect(-40, 12, 80, 12);
-  ctx.fillStyle = '#5d7d49'; ctx.fillRect(-18, -24, 36, 18);
-  ctx.fillRect(-52, -20, 36, 6);
-  ctx.fillStyle = '#ffde59';
-  for (let i = 0; i < e.hp; i++) ctx.fillRect(-14 + i * 10, -34, 7, 5);
-  ctx.restore();
-}
-function drawMeteor(e) {
-  ctx.fillStyle = '#6b4a3a'; ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, 7); ctx.fill();
-  ctx.fillStyle = '#4a3328'; ctx.beginPath(); ctx.arc(e.x - 6, e.y - 5, 6, 0, 7); ctx.arc(e.x + 8, e.y + 6, 4, 0, 7); ctx.fill();
-}
-function drawCell(c) {
-  const y = c.y + Math.sin(c.t * 4) * 6;
-  ctx.fillStyle = '#ffe14d'; ctx.shadowColor = '#ffe14d'; ctx.shadowBlur = 14;
-  ctx.beginPath(); ctx.moveTo(c.x + 4, y - 16); ctx.lineTo(c.x - 8, y + 2); ctx.lineTo(c.x, y + 2); ctx.lineTo(c.x - 4, y + 16); ctx.lineTo(c.x + 8, y - 2); ctx.lineTo(c.x, y - 2); ctx.closePath(); ctx.fill();
-  ctx.shadowBlur = 0;
-}
-function drawHUD() {
-  ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(12, 12, 300, 62); ctx.fillRect(W - 232, 12, 220, 62);
-  ctx.font = 'bold 16px sans-serif'; ctx.fillStyle = '#fff';
-  ctx.fillText('HP', 24, 36);
-  for (let i = 0; i < 5; i++) { ctx.fillStyle = i < S.hp ? '#ff5fa2' : '#3a3550'; ctx.fillRect(56 + i * 30, 23, 24, 16); }
-  ctx.fillStyle = '#fff'; ctx.fillText('EN', 24, 62);
-  ctx.fillStyle = '#3a3550'; ctx.fillRect(56, 50, 240, 14);
-  ctx.fillStyle = S.energy >= 10 ? '#3ee0ff' : '#ff4060'; ctx.fillRect(56, 50, 240 * S.energy / 100, 14);
-  ctx.fillStyle = '#fff'; ctx.textAlign = 'right';
-  ctx.fillText('점수 ' + S.score, W - 26, 36);
-  ctx.fillText('남은 시간 ' + Math.max(0, Math.ceil(STAGE_TIME - S.t)) + '초', W - 26, 62);
-  if (S.combo > 1) { ctx.fillStyle = '#ffb347'; ctx.font = 'bold 22px sans-serif'; ctx.fillText(S.combo + ' 콤보!', W - 26, 100); }
-  ctx.textAlign = 'left';
-  if (paused) { ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#fff'; ctx.font = 'bold 40px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('일시정지 (P)', W / 2, H / 2); ctx.textAlign = 'left'; }
-}
+document.querySelectorAll('[data-home]').forEach(b => b.onclick = () => show('menu'));
+$('#goMecha').onclick = () => { show('mecha'); APP.mecha && APP.mecha.open(); };
+$('#goDate').onclick = () => { show('date'); startDate(); };
+refreshMenu();
 
 /* =========================================================
    카리나와 데이트
@@ -607,7 +437,6 @@ const BG = {
   arcade: 'linear-gradient(180deg,#2b0f4d 0%,#5b1a8a 50%,#ff3fa4 100%)',
   night: 'linear-gradient(180deg,#0b1030 0%,#232a6b 55%,#ffb35c 100%)',
 };
-// face: normal | happy | wow | awkward
 const SCENES = [
   {
     place: '📍 성수동 카페 앞', bg: 'street',
@@ -686,14 +515,13 @@ function hearts(n) {
   const st = $('#stage');
   for (let i = 0; i < n; i++) {
     const h = document.createElement('div');
-    h.className = 'heart'; h.textContent = n > 0 ? '💗' : '';
+    h.className = 'heart'; h.textContent = '💗';
     h.style.left = (40 + Math.random() * 20) + '%'; h.style.top = (30 + Math.random() * 20) + '%';
     h.style.animationDelay = (i * .12) + 's';
     st.appendChild(h); setTimeout(() => h.remove(), 1800);
   }
 }
-function typeLine(text, who) {
-  $('#who').textContent = who || '카리나';
+function typeLine(text) {
   const el = $('#line'); el.textContent = '';
   clearInterval(D.typer);
   let i = 0;
@@ -740,10 +568,11 @@ function ending() {
   typeLine(e.line);
   const box = $('#choices'); box.innerHTML = '';
   const again = document.createElement('button'); again.textContent = '↺ 처음부터 다시 데이트'; again.onclick = startDate;
-  const mech = document.createElement('button'); mech.textContent = '🦖 메카티라노 타러 가기'; mech.onclick = () => { show('mecha'); openMechaStart(); };
+  const mech = document.createElement('button'); mech.textContent = '🦖 메카티라노 타러 가기'; mech.onclick = () => { show('mecha'); APP.mecha && APP.mecha.open(); };
   box.append(again, mech);
 }
 })();
 </script>
+<script src="js/mecha3d.js"></script>
 </body>
 </html>
