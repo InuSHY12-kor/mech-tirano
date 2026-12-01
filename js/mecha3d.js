@@ -15,7 +15,8 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 let R, scene, camera, ray, groundPlane, inited = false;
 let buildings = [], buildingMeshes = [];
 let G = null, raf = 0, last = 0, paused = false, running = false;
-let partSys, flashes = [], beams = [], rings = [];
+let partSys, flashes = [], beams = [], rings = [], tracers = [];
+const LASER_CD = 1.6, MISSILE_CD = 5, GUN_RATE = .085;
 let winTex = [];
 const V = () => new THREE.Vector3();
 const tmp = V(), tmp2 = V();
@@ -23,7 +24,8 @@ const tmp = V(), tmp2 = V();
 /* ---------------- 입력 ---------------- */
 const keys = {};
 const touch = { mx: 0, my: 0, fire: false, sprint: false };
-let look = { dx: 0, dy: 0 }, mouseDown = false, locked = false;
+let look = { dx: 0, dy: 0 }, locked = false, lockFailed = false;
+const mouse = { x: 0, y: 0, in: false };
 
 addEventListener('keydown', e => {
   if (!running) return;
@@ -31,24 +33,45 @@ addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.code === 'KeyP') paused = !paused;
   if (e.code === 'KeyR') roar();
+  if (e.code === 'KeyQ' && !e.repeat) missile();
+  if (e.code === 'KeyE' && !e.repeat) laser();
   if (e.code === 'Space') jump();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === wrap;
-  $('#lockHint').style.display = locked || !running ? 'none' : '';
+  updateLockHint();
 });
+document.addEventListener('pointerlockerror', () => { lockFailed = true; updateLockHint(); });
+function updateLockHint() {
+  const h = $('#lockHint');
+  h.style.display = locked || !running ? 'none' : '';
+  h.textContent = lockFailed
+    ? '마우스를 화면 가장자리 쪽으로 옮기면 시선이 돌아가요'
+    : '화면을 클릭하면 마우스로 시선 조종 · Esc로 해제';
+}
+function requestLock() {
+  if (lockFailed || locked) return;
+  try { const r = wrap.requestPointerLock(); if (r && r.catch) r.catch(() => { lockFailed = true; updateLockHint(); }); }
+  catch { lockFailed = true; updateLockHint(); }
+}
+wrap.addEventListener('contextmenu', e => e.preventDefault());
 wrap.addEventListener('mousedown', e => {
-  if (!running || e.target.closest('.overlay')) return;
-  if (!locked) {
-    try { const p = wrap.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch {}
-    mouseDown = true; // 포인터 잠금이 안 되는 환경: 드래그로 시점 조종
-  } else if (e.button === 0) touch.fire = true;
+  if (!running || e.target.closest('.overlay') || e.target.closest('.topbar')) return;
+  if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) return; // 터치 기기는 터치 UI 사용
+  e.preventDefault();
+  requestLock();
+  if (e.button === 0) touch.fire = true;      // 좌클릭: 기관포
+  else if (e.button === 2) laser();            // 우클릭: 레이저
+  else if (e.button === 1) missile();          // 휠클릭: 미사일
 });
-addEventListener('mouseup', () => { mouseDown = false; if (locked) touch.fire = false; });
+addEventListener('mouseup', e => { if (e.button === 0) touch.fire = false; });
 addEventListener('mousemove', e => {
   if (!running) return;
-  if (locked || mouseDown) { look.dx += e.movementX; look.dy += e.movementY; }
+  if (locked) { look.dx += e.movementX; look.dy += e.movementY; return; }
+  const r = wrap.getBoundingClientRect();
+  mouse.x = (e.clientX - r.left) / r.width * 2 - 1; mouse.y = (e.clientY - r.top) / r.height * 2 - 1;
+  mouse.in = Math.abs(mouse.x) <= 1 && Math.abs(mouse.y) <= 1;
 });
 
 // 터치: 왼쪽 = 가상 조이스틱, 오른쪽 = 시점 드래그, 버튼
@@ -61,7 +84,7 @@ tLayer.addEventListener('pointerdown', e => {
   if (b) {
     e.preventDefault();
     const k = b.dataset.b;
-    if (k === 'jump') jump(); else if (k === 'roar') roar(); else touch[k] = true;
+    if (k === 'jump') jump(); else if (k === 'roar') roar(); else if (k === 'laser') laser(); else if (k === 'missile') missile(); else touch[k] = true;
     b.setPointerCapture(e.pointerId);
     const up = () => { if (k === 'fire' || k === 'sprint') touch[k] = false; b.removeEventListener('pointerup', up); b.removeEventListener('pointercancel', up); };
     b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
@@ -268,6 +291,12 @@ function buildPools() {
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x5ff0ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     m.visible = false; scene.add(m); beams.push({ m, life: 0 });
   }
+  for (let i = 0; i < 60; i++) {
+    const g = new THREE.BoxGeometry(.4, .4, 9); g.translate(0, 0, -4.5);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffd060, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.visible = false; scene.add(m);
+    tracers.push({ m, on: false, from: V(), dir: V(), d: 0, s: 0, hit: null });
+  }
   for (let i = 0; i < 4; i++) {
     const m = new THREE.Mesh(new THREE.RingGeometry(.85, 1, 48), new THREE.MeshBasicMaterial({ color: 0xffb04a, transparent: true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
     m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); rings.push({ m, life: 0 });
@@ -366,11 +395,13 @@ function killEnemy(e) {
 function newGame() {
   for (const e of (G ? G.enemies : [])) scene.remove(e.m);
   for (const s of (G ? G.shots : [])) scene.remove(s.m);
+  for (const m of (G ? G.missiles : [])) scene.remove(m.m);
+  if (inited) for (const t of tracers) { t.on = false; t.m.visible = false; }
   buildCity();
   G = {
     p: { x: 0, z: 0, y: 0, vy: 0, vx: 0, vz: 0, yaw: 0, pitch: -.05, phase: 0, step: 0, onGround: true },
     hp: 100, en: 100, score: 0, kills: 0, wave: 0, enemies: [], shots: [],
-    shake: 0, hurt: 0, cool: 0, roarCd: 0, nextWave: 1.5, cleared: false, msgT: 0, hudT: 0, t: 0, lastRange: '',
+    shake: 0, hurt: 0, cool: 0, roarCd: 0, lsrCd: 0, mslCd: 0, gunSide: 1, missiles: [], nextWave: 1.5, cleared: false, msgT: 0, hudT: 0, t: 0, lastRange: '',
   };
 }
 function say(text, t = 2) { const m = $('#msg'); m.textContent = text; m.style.opacity = 1; G.msgT = t; }
@@ -389,15 +420,15 @@ function start(fresh = true) {
   if (fresh) newGame();
   $('#mStart').classList.remove('on'); $('#mEnd').classList.remove('on');
   running = true; paused = false;
-  $('#lockHint').style.display = locked ? 'none' : '';
-  try { if (matchMedia('(pointer: fine)').matches) { const p = wrap.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } } catch {}
+  updateLockHint();
+  if (matchMedia('(pointer: fine)').matches) requestLock();
   last = performance.now();
   cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
 }
 function stop() {
   running = false; cancelAnimationFrame(raf);
   for (const k in keys) keys[k] = false;
-  touch.fire = touch.sprint = false; touch.mx = touch.my = 0; mouseDown = false;
+  touch.fire = touch.sprint = false; touch.mx = touch.my = 0; mouse.in = false;
   if (document.pointerLockElement) document.exitPointerLock();
 }
 function endGame(win) {
@@ -441,52 +472,163 @@ function roar() {
 }
 function eyeWorld(side) { return camera.localToWorld(new THREE.Vector3(side * 6, -5.5, -4)); }
 
-function fire() {
-  G.cool = .13; G.en -= 4.5;
-  APP.sfx('laser');
-  ray.setFromCamera({ x: 0, y: 0 }, camera);
+// 조준선(약간의 탄퍼짐 포함) 방향으로 무엇에 맞는지 계산
+function aimHit(spread = 0) {
+  ray.setFromCamera({ x: rnd(-spread, spread), y: rnd(-spread, spread) }, camera);
   const origin = ray.ray.origin, dir = ray.ray.direction;
   let best = { d: 480, type: null };
-  // 적
   for (const e of G.enemies) {
     tmp.set(e.x, e.y + (e.type === 'tank' ? 3.5 : 0), e.z);
     const hit = ray.ray.intersectSphere(new THREE.Sphere(tmp, e.r), tmp2);
     if (hit) { const d = hit.distanceTo(origin); if (d < best.d) best = { d, type: 'enemy', e }; }
   }
-  // 적 탄환 요격
   for (const s of G.shots) {
     const hit = ray.ray.intersectSphere(new THREE.Sphere(s.m.position, 2.5), tmp2);
     if (hit) { const d = hit.distanceTo(origin); if (d < best.d) best = { d, type: 'shot', s }; }
   }
-  // 건물
   const hits = ray.intersectObjects(buildingMeshes, false);
   if (hits.length && hits[0].distance < best.d) best = { d: hits[0].distance, type: 'bld', b: hits[0].object.userData.b };
-  // 땅
   const gp = ray.ray.intersectPlane(groundPlane, tmp2);
   if (gp) { const d = gp.distanceTo(origin); if (d < best.d) best = { d, type: 'ground' }; }
+  best.point = origin.clone().addScaledVector(dir, best.d);
+  return best;
+}
+function applyHit(h, dmg, col, big) {
+  const pt = h.point;
+  if (h.type === 'enemy') {
+    if (h.e.dead) return;
+    h.e.hp -= dmg; particles(pt, big ? 16 : 4, col, big ? 28 : 18);
+    if (h.e.hp <= 0) killEnemy(h.e);
+  } else if (h.type === 'shot') {
+    if (h.s.dead) return;
+    h.s.dead = true; scene.remove(h.s.m); flash(pt, 4, 0xff6080, .25); G.score += 20;
+  } else if (h.type === 'bld') {
+    damageBuilding(h.b, big ? dmg : dmg * .7, pt, big ? 12 : 3);
+  } else if (h.type === 'ground') {
+    particles(pt, big ? 8 : 2, col, 12);
+  }
+}
 
-  const point = origin.clone().addScaledVector(dir, best.d);
+// 좌클릭: 기관포 (쿨타임 없음, 연사)
+function gun() {
+  G.cool = GUN_RATE; G.gunSide *= -1;
+  const h = aimHit(.014);
+  const from = camera.localToWorld(new THREE.Vector3(G.gunSide * 4.5, -6.8, -3));
+  const t = tracers.find(t => !t.on) || tracers[0];
+  t.from.copy(from); t.dir.copy(h.point).sub(from); t.d = t.dir.length(); t.dir.normalize();
+  t.s = 0; t.hit = h; t.on = true;
+  t.m.position.copy(from); t.m.lookAt(h.point); t.m.visible = true;
+  flash(from, 1.1, 0xffd060, .05);
+  APP.sfx('gun');
+}
+
+// 우클릭 / E: 레이저 (강력, 쿨타임)
+function laser() {
+  if (!running || paused) return;
+  if (G.lsrCd > 0) { say(`레이저 충전 중 ${G.lsrCd.toFixed(1)}초`, .6); return; }
+  if (G.en < 15) { say('⚠ 에너지 부족', .8); return; }
+  G.lsrCd = LASER_CD; G.en -= 15;
+  APP.sfx('laser'); G.shake = Math.max(G.shake, .2);
+  const h = aimHit(0);
   for (const side of [-1, 1]) {
     const bm = beams.find(b => b.life <= 0) || beams[0];
     const from = eyeWorld(side);
-    bm.m.position.copy(from); bm.m.lookAt(point); bm.m.scale.set(1, 1, from.distanceTo(point));
-    bm.life = .07; bm.m.visible = true;
+    bm.m.position.copy(from); bm.m.lookAt(h.point); bm.m.scale.set(3, 3, from.distanceTo(h.point));
+    bm.life = bm.max = .28; bm.m.visible = true; bm.m.material.opacity = 1;
   }
-  if (best.type === 'enemy') {
-    const e = best.e; e.hp--; particles(point, 12, 0x7ff6ff, 25);
-    if (e.hp <= 0) killEnemy(e);
-  } else if (best.type === 'shot') {
-    best.s.dead = true; scene.remove(best.s.m); flash(point, 4, 0xff6080, .25); G.score += 20;
-  } else if (best.type === 'bld') {
-    damageBuilding(best.b, 1, point);
-  } else if (best.type === 'ground') {
-    particles(point, 6, 0x7ff6ff, 15);
-  }
+  flash(h.point, 6, 0x7ff6ff, .3);
+  applyHit(h, 4, 0x7ff6ff, true);
 }
-function damageBuilding(b, n, point) {
+
+// Q / 휠클릭: 유도 미사일 4발 (쿨타임)
+function lockTargets() {
+  const f = camera.getWorldDirection(new THREE.Vector3());
+  const list = [];
+  for (const e of G.enemies) {
+    if (e.dead) continue;
+    tmp.set(e.x - camera.position.x, e.y + (e.type === 'tank' ? 3.5 : 0) - camera.position.y, e.z - camera.position.z);
+    const d = tmp.length(); if (d > 400) continue;
+    const dot = tmp.divideScalar(d).dot(f);
+    if (dot > .84) list.push({ e, dot });
+  }
+  return list.sort((a, b) => b.dot - a.dot).slice(0, 4).map(x => x.e);
+}
+let missileGeo = null;
+function makeMissile() {
+  if (!missileGeo) {
+    missileGeo = {
+      body: new THREE.CylinderGeometry(.45, .45, 3, 8).rotateX(Math.PI / 2),
+      tip: new THREE.ConeGeometry(.45, 1.2, 8).rotateX(Math.PI / 2).translate(0, 0, 2.1),
+      fin: new THREE.BoxGeometry(2, .1, .7).translate(0, 0, -1.2),
+      glow: new THREE.SphereGeometry(.7, 8, 6).translate(0, 0, -1.8),
+      mBody: new THREE.MeshStandardMaterial({ color: 0xe8ecf4, metalness: .4, roughness: .4 }),
+      mTip: new THREE.MeshBasicMaterial({ color: 0xff3b3b }),
+      mGlow: new THREE.MeshBasicMaterial({ color: 0xffb050, transparent: true, blending: THREE.AdditiveBlending }),
+    };
+  }
+  const q = missileGeo, g = new THREE.Group();
+  g.add(new THREE.Mesh(q.body, q.mBody), new THREE.Mesh(q.tip, q.mTip), new THREE.Mesh(q.fin, q.mBody), new THREE.Mesh(q.glow, q.mGlow));
+  const f2 = new THREE.Mesh(q.fin, q.mBody); f2.rotation.z = Math.PI / 2; g.add(f2);
+  g.visible = false; scene.add(g);
+  return g;
+}
+function missile() {
+  if (!running || paused) return;
+  if (G.mslCd > 0) { say(`미사일 재장전 ${Math.ceil(G.mslCd)}초`, .7); return; }
+  G.mslCd = MISSILE_CD;
+  const targets = lockTargets();
+  const aim = aimHit(0).point;
+  const fwd = camera.getWorldDirection(new THREE.Vector3());
+  const right = new THREE.Vector3(Math.cos(G.p.yaw), 0, -Math.sin(G.p.yaw));
+  for (let i = 0; i < 4; i++) {
+    const side = i % 2 ? 1 : -1;
+    const pos = camera.localToWorld(new THREE.Vector3(side * 9, 3 + (i >> 1) * 1.6, 3));
+    const vel = fwd.clone().multiplyScalar(45).add(new THREE.Vector3(0, 22, 0)).addScaledVector(right, side * 14);
+    const tgt = targets.length ? targets[i % targets.length] : null;
+    G.missiles.push({ m: makeMissile(), pos, vel, tgt, point: aim.clone(), life: 6, delay: i * .12, t: 0 });
+  }
+  say(targets.length ? `🚀 미사일 발사! 락온 ${targets.length}` : '🚀 미사일 발사!', 1);
+}
+function updateMissiles(dt) {
+  for (const m of G.missiles) {
+    if (m.delay > 0) { m.delay -= dt; continue; }
+    if (m.t === 0) APP.sfx('missile');
+    m.m.visible = true; m.t += dt; m.life -= dt;
+    if (m.tgt && m.tgt.dead) { m.point.set(m.tgt.x, m.tgt.y, m.tgt.z); m.tgt = null; }
+    const target = m.tgt ? tmp.set(m.tgt.x, m.tgt.y + (m.tgt.type === 'tank' ? 3 : 0), m.tgt.z) : m.point;
+    const speed = Math.min(190, m.vel.length() + 160 * dt);
+    const want = tmp2.copy(target).sub(m.pos).normalize().multiplyScalar(speed);
+    m.vel.lerp(want, Math.min(1, dt * (m.t < .35 ? 1.2 : 5))).setLength(speed);
+    m.pos.addScaledVector(m.vel, dt);
+    m.m.position.copy(m.pos); m.m.lookAt(tmp2.copy(m.pos).add(m.vel));
+    particles(m.pos, 2, 0xffa050, 3, -2, 0);
+    if (Math.random() < .6) particles(m.pos, 1, 0x6a6478, 2, -4, 0);
+    let boom = m.life <= 0 || m.pos.y <= .5 || m.pos.distanceTo(target) < 3.5;
+    if (!boom) for (const b of buildings) if (!b.collapsing && Math.abs(m.pos.x - b.x) < b.w / 2 && Math.abs(m.pos.z - b.z) < b.d / 2 && m.pos.y < b.h) { boom = true; break; }
+    if (boom) { m.dead = true; scene.remove(m.m); missileBlast(m.pos.clone()); }
+  }
+  G.missiles = G.missiles.filter(m => !m.dead);
+}
+function missileBlast(pos) {
+  explode(pos, true);
+  for (const e of G.enemies) {
+    if (e.dead) continue;
+    const d = Math.hypot(e.x - pos.x, e.y + (e.type === 'tank' ? 3 : 0) - pos.y, e.z - pos.z);
+    if (d < 16) { e.hp -= 3; if (e.hp <= 0) killEnemy(e); }
+  }
+  for (const s of G.shots) if (!s.dead && s.m.position.distanceTo(pos) < 16) { s.dead = true; scene.remove(s.m); }
+  for (const b of buildings) {
+    if (b.collapsing) continue;
+    const dx = Math.max(0, Math.abs(pos.x - b.x) - b.w / 2), dz = Math.max(0, Math.abs(pos.z - b.z) - b.d / 2), dy = Math.max(0, pos.y - b.h);
+    if (Math.hypot(dx, dy, dz) < 10) damageBuilding(b, 3, null);
+  }
+  const near = Math.hypot(pos.x - G.p.x, pos.z - G.p.z);
+  G.shake = Math.max(G.shake, near < 60 ? .5 : .25);
+}
+function damageBuilding(b, n, point, np = 10) {
   if (b.collapsing) return;
   b.hp -= n;
-  if (point) particles(point, 10, 0xc0c8ff, 20, 40);
+  if (point) particles(point, np, 0xc0c8ff, 20, 40);
   if (b.hp <= 0) {
     b.collapsing = true;
     b.tilt = (Math.random() - .5) * .12;
@@ -505,9 +647,14 @@ function update(dt) {
 
   // 시점
   p.yaw -= look.dx * .0024; p.pitch -= look.dy * .0024; look.dx = look.dy = 0;
-  const turn = (keys.ArrowLeft || keys.KeyQ ? 1 : 0) - (keys.ArrowRight || keys.KeyE ? 1 : 0);
+  const turn = (keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0);
   p.yaw += turn * 1.9 * dt;
-  const tilt = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0);
+  let tilt = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0);
+  if (lockFailed && !locked && mouse.in) { // 포인터 잠금이 안 되는 환경: 커서를 가장자리로 → 시선 이동
+    const dz = .28, ex = Math.abs(mouse.x), ey = Math.abs(mouse.y);
+    if (ex > dz) p.yaw -= Math.sign(mouse.x) * (ex - dz) / (1 - dz) * 2.4 * dt;
+    if (ey > dz && mouse.y < .4) tilt -= Math.sign(mouse.y) * (ey - dz) / (1 - dz);
+  }
   p.pitch = clamp(p.pitch + tilt * 1.2 * dt, -.7, .55);
 
   // 이동
@@ -571,8 +718,16 @@ function update(dt) {
 
   // 사격
   G.cool -= dt;
-  const wantFire = keys.KeyF || keys.KeyJ || keys.Enter || touch.fire;
-  if (wantFire && G.cool <= 0 && G.en >= 4.5) fire();
+  G.lsrCd = Math.max(0, G.lsrCd - dt);
+  G.mslCd = Math.max(0, G.mslCd - dt);
+  if ((touch.fire || keys.KeyF) && G.cool <= 0) gun();
+  for (const t of tracers) {
+    if (!t.on) continue;
+    t.s += 560 * dt;
+    if (t.s >= t.d) { t.on = false; t.m.visible = false; applyHit(t.hit, .34, 0xffd27a, false); }
+    else t.m.position.copy(t.from).addScaledVector(t.dir, t.s);
+  }
+  updateMissiles(dt);
   G.en = Math.min(100, G.en + (sprint ? 0 : 13) * dt);
   G.roarCd = Math.max(0, G.roarCd - dt);
 
@@ -663,7 +818,7 @@ function update(dt) {
     f.m.scale.setScalar(f.size * (.4 + k)); f.m.material.opacity = Math.max(0, 1 - k);
     if (f.life <= 0) f.m.visible = false;
   }
-  for (const b of beams) if (b.life > 0) { b.life -= dt; if (b.life <= 0) b.m.visible = false; }
+  for (const b of beams) if (b.life > 0) { b.life -= dt; b.m.material.opacity = Math.max(0, b.life / (b.max || .1)); b.m.scale.x = b.m.scale.y = 3 * (b.life / (b.max || .1)) + .5; if (b.life <= 0) b.m.visible = false; }
   for (const r of rings) if (r.life > 0) {
     r.life -= dt; const k = 1 - r.life / (r.big > 100 ? .8 : .55);
     r.m.scale.setScalar(2 + k * r.big); r.m.material.opacity = Math.max(0, 1 - k);
@@ -715,6 +870,7 @@ function syncCamera(dt) {
   const cx = rnd(-1, 1) * sh * 10, cy = rnd(-1, 1) * sh * 10 + bob * 5;
   cockpit.style.transform = `translate(${cx}px, ${cy}px)`;
 }
+const lockEls = [0, 1, 2, 3].map(() => { const d = document.createElement('div'); d.className = 'lockon'; cockpit.appendChild(d); return d; });
 const hpI = $('#hpBar i'), enI = $('#enBar i'), radar = $('#radar').getContext('2d');
 function updateHUD(force) {
   $('#hurt').style.opacity = G.hurt * .9;
@@ -723,6 +879,14 @@ function updateHUD(force) {
   const str = clamp((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + touch.mx, -1, 1);
   $('#stick').style.transform = `translate(${str * 18}%, ${-fwd * 14}%) rotate(${str * 12}deg)`;
   drawRadar();
+  const lt = running && G.mslCd <= 0 ? lockTargets() : [];
+  lockEls.forEach((el, i) => {
+    const e = lt[i];
+    if (!e) { el.style.display = 'none'; return; }
+    tmp.set(e.x, e.y + (e.type === 'tank' ? 3.5 : 0), e.z).project(camera);
+    el.style.display = 'block';
+    el.style.left = (tmp.x * .5 + .5) * 100 + '%'; el.style.top = (-tmp.y * .5 + .5) * 100 + '%';
+  });
   // 나침반
   const deg = ((-G.p.yaw * 180 / Math.PI) % 360 + 360) % 360;
   const strip = $('#compassStrip');
@@ -743,6 +907,9 @@ function updateHUD(force) {
   hpI.style.width = G.hp + '%'; $('#hpBar').classList.toggle('warn', G.hp < 30);
   enI.style.width = G.en + '%'; $('#enBar').classList.toggle('warn', G.en < 15);
   $('#spd').textContent = Math.round(Math.hypot(G.p.vx, G.p.vz) * 3.6);
+  const lsrOk = G.lsrCd <= 0, mslOk = G.mslCd <= 0;
+  $('#lsrBar i').style.width = (1 - G.lsrCd / LASER_CD) * 100 + '%'; $('#lsrBar').classList.toggle('warn', !lsrOk);
+  $('#mslBar i').style.width = (1 - G.mslCd / MISSILE_CD) * 100 + '%'; $('#mslBar').classList.toggle('warn', !mslOk);
   $('#roarSt').textContent = G.roarCd > 0 ? `ROAR ${Math.ceil(G.roarCd)}s` : (G.en >= 30 ? 'ROAR READY [R]' : 'ROAR: EN 부족');
   $('#wave').textContent = G.wave > WAVES_TO_CLEAR ? `${G.wave} (자유)` : `${Math.max(1, G.wave)} / ${WAVES_TO_CLEAR}`;
   $('#foes').textContent = G.enemies.length;

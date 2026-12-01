@@ -61,6 +61,9 @@
   #scrR { right: 3%; top: 79%; width: 22%; height: 16.5%; transform: perspective(700px) rotateY(-22deg) rotateX(14deg); transform-origin: right center; }
   #scrC { left: 42%; top: 69.5%; width: 16%; height: 19%; transform: perspective(700px) rotateX(18deg); padding: 0; }
   #radar { width: 100%; height: 100%; display: block; }
+  .lockon { position: absolute; width: 4.2%; aspect-ratio: 1; transform: translate(-50%,-50%) rotate(45deg); display: none;
+    border: 2px solid #ff9a2a; box-shadow: 0 0 8px #ff9a2a; animation: lockp .6s infinite alternate; }
+  @keyframes lockp { from { width: 4.8%; opacity: .6; } to { width: 3.6%; opacity: 1; } }
   .scr .row { display: flex; align-items: center; gap: 6%; white-space: nowrap; }
   .scr .row b { width: 22%; }
   .scr .bar { flex: 1; height: .8em; border: 1px solid var(--hud); }
@@ -100,10 +103,13 @@
   @media (pointer: coarse) { .touch { display: block; } #lockHint { display: none; } .kbOnly { display: none; } }
   .touch .tb { position: absolute; width: 11%; aspect-ratio: 1; border-radius: 50%; background: rgba(30,30,50,.55);
     border: 2px solid rgba(255,255,255,.25); color: #fff; font-size: clamp(16px, 3vw, 28px); display: flex; align-items: center; justify-content: center; }
-  .touch .tb.fire { right: 4%; top: 46%; width: 14%; background: rgba(255,122,26,.6); }
-  .touch .tb.jump { right: 19%; top: 54%; }
-  .touch .tb.dash { right: 6%; top: 22%; }
-  .touch .tb.roar { right: 19%; top: 32%; }
+  .touch .tb { width: 9%; }
+  .touch .tb.fire { right: 3%; top: 46%; width: 13%; background: rgba(255,122,26,.6); }
+  .touch .tb.laser { right: 17%; top: 52%; background: rgba(62,224,255,.45); }
+  .touch .tb.missile { right: 17%; top: 34%; background: rgba(255,90,90,.45); }
+  .touch .tb.jump { right: 28%; top: 58%; }
+  .touch .tb.dash { right: 5%; top: 26%; }
+  .touch .tb.roar { right: 28%; top: 40%; }
   #joy { position: absolute; width: 16%; aspect-ratio: 1; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); display: none; transform: translate(-50%,-50%); }
   #joy i { position: absolute; left: 50%; top: 50%; width: 40%; height: 40%; margin: -20% 0 0 -20%; border-radius: 50%; background: rgba(255,255,255,.45); }
 
@@ -142,7 +148,7 @@
     <button class="card mecha" id="goMecha">
       <div class="emoji">🦖🕹️</div>
       <h2>메카티라노 탑승하기 (3D)</h2>
-      <p>조종석 1인칭 시점으로 밤의 도시를 자유롭게 누비며 드론·탱크를 격파!<br>레이저, 점프 충격파, 돌진으로 빌딩 부수기, 포효까지.</p>
+      <p>조종석 1인칭 시점으로 밤의 도시를 자유롭게 누비며 드론·탱크를 격파!<br>기관포, 레이저, 유도 미사일, 점프 충격파, 돌진, 포효까지.</p>
       <span class="badge" id="bestBadge">최고 점수: 0</span>
     </button>
     <button class="card date" id="goDate">
@@ -251,11 +257,11 @@
 
       <!-- 계기판 화면 -->
       <div class="scr" id="scrL">
-        <div>▣ SYSTEM</div>
         <div class="row"><b>HP</b><span class="bar" id="hpBar"><i></i></span></div>
         <div class="row"><b>EN</b><span class="bar" id="enBar"><i></i></span></div>
-        <div class="row"><b>SPD</b><span id="spd">0</span><span class="dim">km/h</span></div>
-        <div class="row dim" id="roarSt">ROAR READY</div>
+        <div class="row"><b>LSR</b><span class="bar" id="lsrBar"><i></i></span></div>
+        <div class="row"><b>MSL</b><span class="bar" id="mslBar"><i></i></span></div>
+        <div class="row dim"><span id="spd">0</span>km/h · <span id="roarSt">ROAR READY</span></div>
       </div>
       <div class="scr" id="scrC"><canvas id="radar" width="220" height="220"></canvas></div>
       <div class="scr" id="scrR">
@@ -272,9 +278,11 @@
     <!-- 모바일 터치 -->
     <div class="touch" id="touch">
       <div id="joy"><i></i></div>
-      <div class="tb fire" data-b="fire">🔥</div>
+      <div class="tb fire" data-b="fire">🔫</div>
+      <div class="tb laser" data-b="laser">✴️</div>
+      <div class="tb missile" data-b="missile">🚀</div>
       <div class="tb jump" data-b="jump">⤒</div>
-      <div class="tb dash" data-b="sprint">⚡</div>
+      <div class="tb dash" data-b="sprint">💨</div>
       <div class="tb roar" data-b="roar">🦖</div>
     </div>
 
@@ -282,9 +290,11 @@
       <h2>🦖 메카티라노 탑승</h2>
       <p id="mStartMsg">조종석에 앉았습니다. 밤의 도시를 습격한 드론·탱크 부대를 막아내세요!</p>
       <div class="keys kbOnly">
-        <b>W A S D</b><span>이동 (A/D 옆걸음)</span>
-        <b>마우스 / ← →</b><span>시점 돌리기</span>
-        <b>클릭 / F</b><span>쌍레이저 발사</span>
+        <b>W A S D</b><span>전진 · 후진 · 좌 · 우 이동</span>
+        <b>마우스</b><span>시선 (클릭하면 마우스 잠김)</span>
+        <b>좌클릭 (누르고 있기)</b><span>기관포 연사</span>
+        <b>우클릭 / E</b><span>레이저 · 쿨타임 1.6초</span>
+        <b>Q / 휠클릭</b><span>유도 미사일 4발 · 쿨타임 5초</span>
         <b>Shift</b><span>돌진 (빌딩도 부숨!)</span>
         <b>Space</b><span>점프 → 착지 충격파</span>
         <b>R</b><span>포효 (주변 적 기절)</span>
@@ -302,7 +312,7 @@
       </div>
     </div>
   </div>
-  <p class="help kbOnly">WASD 이동 · 마우스 시점 · 클릭/F 레이저 · Shift 돌진 · Space 점프 · R 포효 · P 일시정지</p>
+  <p class="help kbOnly">WASD 이동 · 마우스 시선 · 좌클릭 총알 · 우클릭/E 레이저 · Q 미사일 · Shift 돌진 · Space 점프 · R 포효 · P 일시정지</p>
 </section>
 
 <!-- ===== 데이트 ===== -->
@@ -394,7 +404,9 @@ function sfx(type) {
       return;
     }
     const cfg = {
-      laser: ['square', 1200, 300, .05, .1],
+      laser: ['square', 1400, 120, .09, .35],
+      gun: ['square', 260, 90, .035, .05],
+      missile: ['sawtooth', 160, 700, .06, .45],
       boom: ['sawtooth', 130, 35, .2, .45],
       hit: ['triangle', 220, 60, .25, .3],
       pick: ['sine', 660, 1320, .1, .15],
